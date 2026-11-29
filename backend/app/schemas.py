@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from .config import CORTES_POR_SEMESTRE
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from .tiempo import a_utc_ingenuo
 
 from .models import (
     AccionAuditoria, EstadoCaso, EstadoDerivacion, EstadoMatricula, NivelRiesgo,
@@ -321,6 +323,12 @@ class IntervencionCrear(BaseModel):
     descripcion: str = Field(min_length=10, max_length=2000)
     compromisos: str | None = Field(default=None, max_length=2000)
     fecha_cita: datetime | None = None
+
+    @field_validator("fecha_cita")
+    @classmethod
+    def _sin_zona(cls, v: datetime | None) -> datetime | None:
+        """El navegador manda la hora en UTC con zona; adentro todo va sin ella."""
+        return a_utc_ingenuo(v)
 
 
 class RegistrarAsistencia(BaseModel):

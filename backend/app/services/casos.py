@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import MAX_CASOS_ACTIVOS_POR_CONSEJERO
+from ..tiempo import ahora
 from ..models import (
     CasoAcompanamiento, Derivacion, EstadoCaso, EstadoDerivacion, Estudiante,
     EvaluacionRiesgo, HistorialEstadoCaso, Intervencion, NivelRiesgo,
@@ -271,7 +272,7 @@ def cerrar(db: Session, caso: CasoAcompanamiento, resultado: ResultadoCaso,
     evaluacion = evaluar(db, caso.estudiante, commit=False)
     caso.resultado = resultado
     caso.indice_cierre = evaluacion.indice
-    caso.fecha_cierre = datetime.now()
+    caso.fecha_cierre = ahora()
     cambiar_estado(db, caso, EstadoCaso.CERRADO, usuario=usuario, motivo="CIERRE")
     notificar(db, caso.estudiante.usuario_id, "CASO_CERRADO",
               f"Tu acompañamiento se cerró con resultado {resultado.value}", caso.id)

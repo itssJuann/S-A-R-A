@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..tiempo import ahora
 from ..models import Estudiante, Intervencion, RolNombre, Usuario
 from ..schemas import MiEstadoOut
 from ..security import exige_rol
@@ -45,7 +46,7 @@ def mi_estado(db: Session = Depends(get_db), usuario: Usuario = Depends(solo_est
     intervenciones = list(db.scalars(
         select(Intervencion).where(Intervencion.caso_id == caso.id).order_by(Intervencion.id)))
 
-    futuras = [i for i in intervenciones if i.fecha_cita and i.fecha_cita >= datetime.now()]
+    futuras = [i for i in intervenciones if i.fecha_cita and i.fecha_cita >= ahora()]
     if futuras:
         proxima = min(futuras, key=lambda i: i.fecha_cita)
         salida["proxima_cita"] = {

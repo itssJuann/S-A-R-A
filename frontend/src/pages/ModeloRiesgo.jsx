@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { useConfig } from '../auth.jsx'
 import { Aviso, Barra, Cargando } from '../components/ui.jsx'
 
 export default function ModeloRiesgo() {
+  const config = useConfig()
   const [factores, setFactores] = useState(null)
   const [pesos, setPesos] = useState({})
   const [error, setError] = useState(''), [aviso, setAviso] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [reevaluando, setReevaluando] = useState(false)
 
   function cargar() {
     api.factores().then((f) => {
@@ -31,7 +34,9 @@ export default function ModeloRiesgo() {
         codigo: f.codigo, nombre: f.nombre,
         peso: parseFloat(String(pesos[f.codigo]).replace(',', '.')),
       })))
-      setAviso(`Pesos guardados. El modelo pasó a la versión ${version + 1}; las evaluaciones anteriores conservan la versión con la que se calcularon.`)
+      setAviso(`Pesos guardados. El modelo pasó a la versión ${version + 1}; las evaluaciones `
+        + 'anteriores conservan la versión con la que se calcularon. Usa «Reevaluar a todos» '
+        + 'para que los índices se vuelvan a calcular con los pesos nuevos.')
       cargar()
     } catch (e) { setError(e.message) }
     finally { setGuardando(false) }
@@ -77,9 +82,29 @@ export default function ModeloRiesgo() {
           {!valida && <Aviso tipo="err">
             La suma es {suma.toFixed(2).replace('.', ',')} %. El sistema rechaza cualquier configuración que no sume 100 %.
           </Aviso>}
-          <button className="btn" style={{ marginTop: 18 }} disabled={!valida || !cambio || guardando} onClick={guardar}>
-            {guardando ? 'Guardando…' : 'Guardar y crear versión ' + (version + 1)}
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+            <button className="btn" disabled={!valida || !cambio || guardando} onClick={guardar}>
+              {guardando ? 'Guardando…' : 'Guardar y crear versión ' + (version + 1)}
+            </button>
+            {/* Cambiar los pesos no reescribe los índices ya calculados: esto los
+                vuelve a calcular con la versión vigente [RQNF-05]. */}
+            <button className="btn ghost" disabled={reevaluando || cambio} onClick={async () => {
+              setError(''); setAviso(''); setReevaluando(true)
+              try {
+                const r = await api.reevaluar(config.corte_vigente)
+                setAviso(`Se recalcularon ${r.evaluados} estudiantes con la versión ${version} `
+                  + `del modelo. Alertas: ${r.alertas}, casos nuevos: ${r.casos_nuevos}.`)
+              } catch (e) { setError(e.message) }
+              finally { setReevaluando(false) }
+            }}>
+              {reevaluando ? 'Reevaluando…' : 'Reevaluar a todos con esta versión'}
+            </button>
+          </div>
+          {cambio && (
+            <p className="hint" style={{ marginTop: 10 }}>
+              Guarda los pesos antes de reevaluar.
+            </p>
+          )}
         </div>
 
         <div>

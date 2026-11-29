@@ -18,8 +18,10 @@ export default function DetalleEstudiante() {
   const [historial, setHistorial] = useState([])
   const [estudiante, setEstudiante] = useState(null)
   const [error, setError] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [recalculando, setRecalculando] = useState(false)
 
-  useEffect(() => {
+  function cargar() {
     api.boletin(id).then(setBoletin).catch(() => {})
     Promise.all([api.simular(id), api.evaluaciones(id), api.estudiantesEnRiesgo({})])
       .then(([s, h, lista]) => {
@@ -28,12 +30,25 @@ export default function DetalleEstudiante() {
         setEstudiante(lista.find((e) => String(e.id) === String(id)))
       })
       .catch((e) => setError(e.message))
-  }, [id])
+  }
+  useEffect(cargar, [id])
 
   if (error) return <Aviso tipo="err">{error}</Aviso>
   if (!sim) return <Cargando />
 
   const esCoordinador = ['COORDINADOR', 'ADMINISTRADOR'].includes(usuario.rol)
+
+  /** Guarda una evaluación nueva con los pesos vigentes del modelo [RQNF-05]. */
+  async function recalcular() {
+    setError(''); setAviso(''); setRecalculando(true)
+    try {
+      const ev = await api.evaluar(id)
+      setAviso(`Índice recalculado: ${Math.round(ev.indice)} (${ev.nivel.toLowerCase()}), `
+        + `con la versión ${ev.version_modelo} del modelo.`)
+      cargar()
+    } catch (e) { setError(e.message) }
+    finally { setRecalculando(false) }
+  }
 
   async function abrirCaso() {
     setError(''); setAbriendo(true)
@@ -125,8 +140,20 @@ export default function DetalleEstudiante() {
       </div>
 
       <div className="card" style={{ marginTop: 20 }}>
-        <h3>Historial del índice</h3>
-        <p className="hint">Cada evaluación guarda la versión del modelo con la que se calculó</p>
+        <div className="titulo-con-accion">
+          <div>
+            <h3>Historial del índice</h3>
+            <p className="hint">
+              Cada evaluación guarda la versión del modelo con la que se calculó
+            </p>
+          </div>
+          {esCoordinador && (
+            <button className="btn sm ghost" disabled={recalculando} onClick={recalcular}>
+              {recalculando ? 'Recalculando…' : 'Recalcular ahora'}
+            </button>
+          )}
+        </div>
+        {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
         {historial.length === 0 ? <p className="hint">Sin evaluaciones registradas.</p> : (
           <div className="historial">
             {historial.map((e) => (

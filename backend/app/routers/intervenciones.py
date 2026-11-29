@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..tiempo import ahora
 from ..models import (
     AccionAuditoria, EstadoCaso, Intervencion, RolNombre, Usuario,
 )
@@ -50,7 +51,7 @@ def crear(caso_id: int, datos: IntervencionCrear, db: Session = Depends(get_db),
     if caso.consejero_id is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             "El caso todavía no tiene consejero asignado")
-    if datos.fecha_cita and datos.fecha_cita < datetime.now():
+    if datos.fecha_cita and datos.fecha_cita < ahora():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             "La cita no puede agendarse en una fecha pasada")
 

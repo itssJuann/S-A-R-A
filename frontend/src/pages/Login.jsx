@@ -13,7 +13,7 @@ const DEMO = [
 ]
 
 export default function Login() {
-  const { entrar } = useAuth()
+  const { entrar, expirada, setExpirada } = useAuth()
   const navegar = useNavigate()
   const [correo, setCorreo] = useState('coord.isc@uninorte.edu.co')
   const [clave, setClave] = useState('sara2026')
@@ -59,6 +59,11 @@ export default function Login() {
         <input id="clave" type="password" value={clave} autoComplete="current-password"
           onChange={(e) => setClave(e.target.value)} required />
 
+        {expirada && !error && (
+          <Aviso tipo="info">
+            Tu sesión se cerró por inactividad. Vuelve a entrar para continuar.
+          </Aviso>
+        )}
         <Aviso tipo="err">{error}</Aviso>
 
         <button className="btn" style={{ marginTop: 20 }} disabled={enviando}>

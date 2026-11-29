@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api, guardarToken, leerToken } from './api.js'
+import { api, EVENTO_SESION, guardarToken, leerToken, vencimientoToken } from './api.js'
 
 const Ctx = createContext(null)
 
@@ -10,6 +10,7 @@ export function ProveedorAuth({ children }) {
   const [usuario, setUsuario] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [config, setConfig] = useState(CONFIG_INICIAL)
+  const [expirada, setExpirada] = useState(false)
 
   useEffect(() => {
     // El periodo y los cortes vienen del backend, no están fijos en la interfaz.
@@ -17,6 +18,30 @@ export function ProveedorAuth({ children }) {
     if (!leerToken()) { setCargando(false); return }
     api.yo().then(setUsuario).catch(() => guardarToken(null)).finally(() => setCargando(false))
   }, [])
+
+  // RQNF-04. Dos caminos para lo mismo: el servidor rechaza el token vencido
+  // (evento desde api.js), y además la sesión se cierra sola al llegar la hora
+  // de expiración, aunque el usuario tenga la pestaña quieta sin pedir nada.
+  useEffect(() => {
+    function expirar() {
+      setUsuario(null)
+      setExpirada(true)
+    }
+    window.addEventListener(EVENTO_SESION, expirar)
+
+    let temporizador
+    const vence = vencimientoToken()
+    if (vence) {
+      const faltan = vence - Date.now()
+      if (faltan <= 0) expirar()
+      // setTimeout no admite esperas mayores a ~24 días; aquí nunca se acerca.
+      else temporizador = setTimeout(() => { guardarToken(null); expirar() }, faltan)
+    }
+    return () => {
+      window.removeEventListener(EVENTO_SESION, expirar)
+      clearTimeout(temporizador)
+    }
+  }, [usuario])
 
   async function entrar(correo, clave) {
     const r = await api.login(correo, clave)
@@ -31,7 +56,7 @@ export function ProveedorAuth({ children }) {
   }
 
   return (
-    <Ctx.Provider value={{ usuario, cargando, entrar, salir, config }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ usuario, cargando, entrar, salir, config, expirada, setExpirada }}>{children}</Ctx.Provider>
   )
 }
 

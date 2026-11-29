@@ -9,6 +9,23 @@ export function leerToken() {
   return localStorage.getItem(CLAVE_TOKEN)
 }
 
+/** Momento en que caduca el token, leído de su propio campo `exp` (RQNF-04). */
+export function vencimientoToken(token = leerToken()) {
+  if (!token) return null
+  try {
+    const carga = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return carga.exp ? carga.exp * 1000 : null
+  } catch { return null }
+}
+
+export const EVENTO_SESION = 'sara:sesion-expirada'
+
+/** Borra el token y avisa a toda la aplicación para que vuelva al login. */
+export function cerrarPorExpiracion() {
+  guardarToken(null)
+  window.dispatchEvent(new CustomEvent(EVENTO_SESION))
+}
+
 export class ErrorApi extends Error {
   constructor(mensaje, status) {
     super(mensaje)
@@ -31,7 +48,8 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, form } = {}) {
 
   const r = await fetch(`/api${ruta}`, { method: metodo, headers: cabeceras, body })
   if (r.status === 401) {
-    guardarToken(null)
+    // El servidor ya no acepta el token: sacar al usuario, no solo mostrar el error.
+    cerrarPorExpiracion()
     throw new ErrorApi('Tu sesión expiró. Vuelve a iniciar sesión.', 401)
   }
   if (!r.ok) {
