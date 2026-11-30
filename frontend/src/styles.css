@@ -278,3 +278,14 @@ textarea { min-height: 110px; resize: vertical; }
   display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
 }
 .titulo-con-accion h3 { margin-bottom: 0; }
+
+/* Nombre del estudiante que despliega su boletín en la captura del docente */
+.enlace-nombre {
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit;
+  font-weight: 700; color: var(--teal); display: inline-flex; align-items: center; gap: 6px;
+}
+.enlace-nombre:hover { text-decoration: underline; }
+.enlace-nombre .chevron { font-size: 10px; color: var(--mute); }
+.fila-boletin > td { background: var(--lt); padding: 18px 24px; }
+.fila-boletin .boletin { margin: 0; }
+.fila-boletin .boletin table { background: var(--wh); border-radius: 10px; }

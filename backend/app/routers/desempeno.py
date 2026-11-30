@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..alcance import puede_ver_estudiante
 from ..config import CORTE_VIGENTE, CORTES_POR_SEMESTRE, PERIODO_VIGENTE
 from ..database import get_db
 from ..models import Estudiante, Inasistencia, Matricula, Nota, RolNombre, Usuario
@@ -151,4 +152,10 @@ def boletin(estudiante_id: int, periodo: str = PERIODO_VIGENTE,
             and estudiante.usuario_id != usuario.id):
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             "Solo puedes consultar tu propio boletín")
+    # El docente consulta el boletín de los estudiantes que tiene a cargo: ve el
+    # semestre completo, no solo su asignatura, porque para interpretar una nota
+    # baja necesita saber si el problema es suyo o general (RN-10).
+    if not puede_ver_estudiante(db, usuario, estudiante.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Este estudiante está fuera de tu alcance")
     return boletin_de(db, estudiante, periodo=periodo)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { useConfig } from '../auth.jsx'
+import Boletin from '../components/Boletin.jsx'
 import { Aviso, Cargando, COLOR_NIVEL, indice as fmtIndice, Nivel } from '../components/ui.jsx'
 
 export default function CapturaDesempeno() {
@@ -12,6 +13,19 @@ export default function CapturaDesempeno() {
   const [borrador, setBorrador] = useState({})
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
+  // Boletín que el docente abre al pulsar el nombre de un estudiante.
+  const [abierto, setAbierto] = useState(null)
+  const [boletines, setBoletines] = useState({})
+
+  async function alternarBoletin(fila) {
+    if (abierto === fila.estudiante_id) { setAbierto(null); return }
+    setAbierto(fila.estudiante_id)
+    if (boletines[fila.estudiante_id]) return
+    try {
+      const b = await api.boletin(fila.estudiante_id)
+      setBoletines((previos) => ({ ...previos, [fila.estudiante_id]: b }))
+    } catch (e) { setError(e.message) }
+  }
 
   useEffect(() => {
     api.asignaturas().then((a) => {
@@ -99,10 +113,14 @@ export default function CapturaDesempeno() {
                 </tr>
               </thead>
               <tbody>
-                {filas.map((f) => (
+                {filas.flatMap((f) => [
                   <tr key={f.matricula_id}>
                     <td>
-                      <b>{f.estudiante}</b>
+                      <button className="enlace-nombre" onClick={() => alternarBoletin(f)}
+                        title="Ver todas sus notas del semestre">
+                        {f.estudiante}
+                        <span className="chevron">{abierto === f.estudiante_id ? '▾' : '▸'}</span>
+                      </button>
                       <div style={{ fontSize: 11.5, color: 'var(--mute)' }}>Semestre {f.semestre}</div>
                     </td>
                     <td style={{ color: 'var(--mute)' }}>{f.documento}</td>
@@ -125,8 +143,26 @@ export default function CapturaDesempeno() {
                         onClick={() => guardarNota(f)}>Guardar</button>{' '}
                       <button className="btn sm ghost" onClick={() => registrarFalta(f)}>+ Falta</button>
                     </td>
-                  </tr>
-                ))}
+                  </tr>,
+                  abierto === f.estudiante_id && (
+                    <tr key={`b-${f.matricula_id}`} className="fila-boletin">
+                      <td colSpan={6}>
+                        {boletines[f.estudiante_id]
+                          ? (
+                            <>
+                              <p className="hint" style={{ margin: '0 0 10px' }}>
+                                Todas las notas de <b>{f.estudiante}</b> en el periodo{' '}
+                                {boletines[f.estudiante_id].periodo}. Las asignaturas que no
+                                dictas aparecen para dar contexto a la nota.
+                              </p>
+                              <Boletin boletin={boletines[f.estudiante_id]} />
+                            </>
+                          )
+                          : <Cargando texto="Cargando sus notas…" />}
+                      </td>
+                    </tr>
+                  ),
+                ])}
                 {filas.length === 0 && (
                   <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--mute)' }}>
                     No tienes estudiantes matriculados en esta asignatura.
