@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { useConfig } from '../auth.jsx'
 import Boletin from '../components/Boletin.jsx'
+import NotasDelCorte from '../components/NotasDelCorte.jsx'
 import { Aviso, Cargando, COLOR_NIVEL, indice as fmtIndice, Nivel } from '../components/ui.jsx'
 
 export default function CapturaDesempeno() {
@@ -16,14 +17,20 @@ export default function CapturaDesempeno() {
   // Boletín que el docente abre al pulsar el nombre de un estudiante.
   const [abierto, setAbierto] = useState(null)
   const [boletines, setBoletines] = useState({})
+  const [detalles, setDetalles] = useState({})
 
   async function alternarBoletin(fila) {
     if (abierto === fila.estudiante_id) { setAbierto(null); return }
     setAbierto(fila.estudiante_id)
-    if (boletines[fila.estudiante_id]) return
     try {
-      const b = await api.boletin(fila.estudiante_id)
-      setBoletines((previos) => ({ ...previos, [fila.estudiante_id]: b }))
+      if (!boletines[fila.estudiante_id]) {
+        const b = await api.boletin(fila.estudiante_id)
+        setBoletines((previos) => ({ ...previos, [fila.estudiante_id]: b }))
+      }
+      if (!detalles[fila.matricula_id]) {
+        const d = await api.detalleDeNotas(fila.matricula_id)
+        setDetalles((previos) => ({ ...previos, [fila.matricula_id]: d }))
+      }
     } catch (e) { setError(e.message) }
   }
 
@@ -70,6 +77,7 @@ export default function CapturaDesempeno() {
     } catch (e) { setError(e.message) }
   }
 
+  const asignaturaActual = asignaturas.find((a) => String(a.id) === String(asignaturaId))?.nombre ?? 'esta asignatura'
   const conNota = filas?.filter((f) => f.nota !== null).length ?? 0
   const alertas = filas?.filter((f) => ['ALTO', 'CRITICO'].includes(f.nivel)).length ?? 0
 
@@ -154,6 +162,13 @@ export default function CapturaDesempeno() {
                                 Todas las notas de <b>{f.estudiante}</b> en el periodo{' '}
                                 {boletines[f.estudiante_id].periodo}. Las asignaturas que no
                                 dictas aparecen para dar contexto a la nota.
+                              </p>
+                              <p className="rotulo-corte">
+                                De qué notas está hecho cada corte en {asignaturaActual}
+                              </p>
+                              <NotasDelCorte detalle={detalles[f.matricula_id]} vigente={corte} />
+                              <p className="rotulo-corte">
+                                Resumen de todas sus asignaturas
                               </p>
                               <Boletin boletin={boletines[f.estudiante_id]} />
                             </>

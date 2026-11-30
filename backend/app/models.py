@@ -192,6 +192,7 @@ class Matricula(Base):
     asignatura: Mapped[Asignatura] = relationship()
     docente: Mapped[Usuario] = relationship(foreign_keys=[docente_id])
     notas: Mapped[list["Nota"]] = relationship(back_populates="matricula")
+    actividades: Mapped[list["Actividad"]] = relationship(back_populates="matricula")
     inasistencias: Mapped[list["Inasistencia"]] = relationship(back_populates="matricula")
 
 
@@ -210,6 +211,33 @@ class Nota(Base):
     )
 
     matricula: Mapped[Matricula] = relationship(back_populates="notas")
+
+
+class Actividad(Base):
+    """Cada calificación que compone la nota de un corte (RQF-03).
+
+    La nota del corte no es un número suelto: es el promedio ponderado de las
+    actividades evaluadas en él (quices, talleres, parcial). Los pesos se
+    expresan en porcentaje y deben sumar 100 dentro del corte; esa regla abarca
+    varias filas, así que se valida en el dominio igual que la de los factores.
+    """
+    __tablename__ = "actividad"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    matricula_id: Mapped[int] = mapped_column(ForeignKey("matricula.id"), nullable=False)
+    corte: Mapped[int] = mapped_column(Integer, nullable=False)
+    nombre: Mapped[str] = mapped_column(String(80), nullable=False)
+    peso: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    valor: Mapped[float] = mapped_column(Numeric(3, 2), nullable=False)
+    registrada_por: Mapped[int] = mapped_column(ForeignKey("usuario.id"), nullable=False)
+    fecha: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("matricula_id", "corte", "nombre", name="uq_actividad"),
+        CheckConstraint(f"corte >= 1 AND corte <= {CORTES_POR_SEMESTRE}", name="ck_actividad_corte"),
+        CheckConstraint("valor >= 0 AND valor <= 5", name="ck_actividad_valor"),
+        CheckConstraint("peso > 0 AND peso <= 100", name="ck_actividad_peso"),
+    )
+
+    matricula: Mapped[Matricula] = relationship(back_populates="actividades")
 
 
 class Inasistencia(Base):

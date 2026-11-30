@@ -289,3 +289,22 @@ textarea { min-height: 110px; resize: vertical; }
 .fila-boletin > td { background: var(--lt); padding: 18px 24px; }
 .fila-boletin .boletin { margin: 0; }
 .fila-boletin .boletin table { background: var(--wh); border-radius: 10px; }
+
+/* Tarjetas con las calificaciones que componen cada corte */
+.cortes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.corte-card { background: var(--wh); border: 1px solid var(--bd); border-radius: 10px; padding: 14px 16px; }
+.corte-card.on { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(31, 122, 140, .1); }
+.corte-card header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.corte-card header b { font-size: 13px; }
+.corte-card .nota { font-size: 20px; font-weight: 800; }
+.corte-card table { width: 100%; font-size: 12.5px; }
+.corte-card td { padding: 4px 0; border: 0; }
+.corte-card .peso, .corte-card .aporte { text-align: right; color: var(--mute); width: 48px; }
+.corte-card .valor { text-align: right; font-weight: 700; width: 40px; }
+.corte-card footer { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--bd); font-size: 11px; color: var(--mute); }
+.corte-card .vacio { font-size: 12px; color: var(--mute-d); margin: 0; }
+.rotulo-corte {
+  margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .8px;
+  text-transform: uppercase; color: var(--mute);
+}
+.fila-boletin .rotulo-corte:not(:first-child) { margin-top: 20px; }

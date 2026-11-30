@@ -13,12 +13,13 @@ from sqlalchemy.orm import Session
 from ..alcance import puede_ver_estudiante
 from ..config import CORTE_VIGENTE, CORTES_POR_SEMESTRE, PERIODO_VIGENTE
 from ..database import get_db
-from ..models import Estudiante, Inasistencia, Matricula, Nota, RolNombre, Usuario
+from ..models import Actividad, Estudiante, Inasistencia, Matricula, Nota, RolNombre, Usuario
 from ..schemas import (
-    BoletinOut, FilaCurso, InasistenciaCrear, InasistenciaOut, NotaCrear, NotaOut,
+    ActividadCrear, BoletinOut, DetalleDeNotas, FilaCurso, InasistenciaCrear, InasistenciaOut, NotaCrear, NotaOut,
     ResultadoRegistro,
 )
 from ..security import exige_rol, usuario_actual
+from ..services.actividades import ErrorActividad, actividades_de, consolidar, peso_registrado
 from ..services.boletin import boletin_de
 from ..services.riesgo import ErrorModelo, evaluar_y_atender
 from ..serializers import ultima_evaluacion
@@ -159,3 +160,77 @@ def boletin(estudiante_id: int, periodo: str = PERIODO_VIGENTE,
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             "Este estudiante está fuera de tu alcance")
     return boletin_de(db, estudiante, periodo=periodo)
+
+
+def _corte_detallado(db: Session, matricula: Matricula, corte: int) -> dict:
+    actividades = actividades_de(db, matricula.id, corte)
+    total = sum(float(a.peso) for a in actividades)
+    nota = db.scalar(select(Nota).where(Nota.matricula_id == matricula.id, Nota.corte == corte))
+    return {
+        "corte": corte,
+        "nota": float(nota.valor) if nota else None,
+        "peso_registrado": round(total, 2),
+        "actividades": [
+            {"id": a.id, "corte": a.corte, "nombre": a.nombre, "peso": float(a.peso),
+             "valor": float(a.valor),
+             "aporte": round(float(a.valor) * float(a.peso) / 100, 2)}
+            for a in actividades
+        ],
+    }
+
+
+@router.get("/matriculas/{matricula_id}/notas", response_model=DetalleDeNotas,
+            summary="Las calificaciones que componen cada corte")
+def detalle_de_notas(matricula_id: int, db: Session = Depends(get_db),
+                     usuario: Usuario = Depends(usuario_actual)):
+    """RQF-03. Abre un corte y muestra de qué notas está hecho."""
+    matricula = db.get(Matricula, matricula_id)
+    if matricula is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "La matrícula no existe")
+    if usuario.rol.nombre == RolNombre.ESTUDIANTE:
+        if matricula.estudiante.usuario_id != usuario.id:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo puedes ver tus propias notas")
+    elif not puede_ver_estudiante(db, usuario, matricula.estudiante_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Este estudiante está fuera de tu alcance")
+
+    return {
+        "matricula_id": matricula.id,
+        "asignatura": matricula.asignatura.nombre,
+        "estudiante": matricula.estudiante.usuario.nombre,
+        "cortes": [_corte_detallado(db, matricula, c)
+                   for c in range(1, CORTES_POR_SEMESTRE + 1)],
+    }
+
+
+@router.post("/actividades", response_model=ResultadoRegistro,
+             status_code=status.HTTP_201_CREATED,
+             summary="Registrar una calificación dentro de un corte")
+def registrar_actividad(datos: ActividadCrear, db: Session = Depends(get_db),
+                        usuario: Usuario = Depends(docente_o_admin)):
+    """Al guardarla, el corte se consolida y el índice se recalcula."""
+    matricula = _matricula_del_docente(db, datos.matricula_id, usuario)
+
+    acumulado = peso_registrado(db, matricula.id, datos.corte, excluir=datos.nombre)
+    if acumulado + datos.peso > 100.0001:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"Los pesos del corte {datos.corte} sumarían {round(acumulado + datos.peso, 2)}%: "
+            f"solo quedan {round(100 - acumulado, 2)}% por asignar")
+
+    existente = db.scalar(select(Actividad).where(
+        Actividad.matricula_id == matricula.id, Actividad.corte == datos.corte,
+        Actividad.nombre == datos.nombre))
+    if existente is None:
+        db.add(Actividad(matricula_id=matricula.id, corte=datos.corte, nombre=datos.nombre,
+                         peso=datos.peso, valor=datos.valor, registrada_por=usuario.id))
+    else:
+        existente.peso, existente.valor = datos.peso, datos.valor
+        existente.registrada_por = usuario.id
+    db.flush()
+
+    try:
+        consolidar(db, matricula, datos.corte, usuario.id)
+    except ErrorActividad as e:
+        db.rollback()
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+    return _evaluar(db, matricula, f"{datos.nombre} registrado en el corte {datos.corte}")

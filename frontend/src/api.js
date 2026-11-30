@@ -68,6 +68,8 @@ async function pedir(ruta, { metodo = 'GET', cuerpo, form } = {}) {
 export const api = {
   configuracion: () => pedir('/configuracion'),
   boletin: (estudianteId) => pedir(`/desempeno/boletin/${estudianteId}`),
+  detalleDeNotas: (matriculaId) => pedir(`/desempeno/matriculas/${matriculaId}/notas`),
+  registrarActividad: (datos) => pedir('/desempeno/actividades', { metodo: 'POST', cuerpo: datos }),
   login: (correo, clave) => pedir('/auth/login', { metodo: 'POST', form: { username: correo, password: clave } }),
   yo: () => pedir('/auth/me'),
 

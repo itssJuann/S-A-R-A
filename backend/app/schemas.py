@@ -411,6 +411,40 @@ class MiEstadoOut(BaseModel):
     boletin: "BoletinOut | None" = None
 
 
+# --------------------------- Actividades del corte ---------------------------
+class ActividadOut(BaseModel):
+    model_config = ORM
+    id: int
+    corte: int
+    nombre: str
+    peso: float
+    valor: float
+    aporte: float
+
+
+class CorteDetallado(BaseModel):
+    """Un corte con las calificaciones que lo componen."""
+    corte: int
+    nota: float | None = None
+    peso_registrado: float
+    actividades: list[ActividadOut]
+
+
+class DetalleDeNotas(BaseModel):
+    matricula_id: int
+    asignatura: str
+    estudiante: str
+    cortes: list[CorteDetallado]
+
+
+class ActividadCrear(BaseModel):
+    matricula_id: int
+    corte: int = Field(ge=1, le=CORTES_POR_SEMESTRE)
+    nombre: str = Field(min_length=2, max_length=80)
+    peso: float = Field(gt=0, le=100)
+    valor: float = Field(ge=0, le=5)
+
+
 # ----------------------------- Boletín por corte -----------------------------
 class NotaDeCorte(BaseModel):
     corte: int

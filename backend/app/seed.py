@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from .database import Base, SessionLocal, engine
 from .models import (
+    Actividad,
     Asignatura, CasoAcompanamiento, Derivacion, EstadoCaso, EstadoMatricula,
     Estudiante, FactorRiesgo, Inasistencia, Intervencion, Matricula, Nota,
     Programa, Rol, RolNombre, TipoApoyo, TipoIntervencion, Usuario,
@@ -24,7 +25,11 @@ from .models import (
 from .security import hash_password
 from .services import casos as servicio_casos
 from .config import CORTE_VIGENTE
+from .services.actividades import consolidar
 from .services.riesgo import PERIODO_VIGENTE, evaluar_y_atender
+
+# Las tres calificaciones de cada corte y cuánto pesa cada una.
+ACTIVIDADES_DEL_CORTE = [("Quiz", 20.0), ("Taller", 30.0), ("Parcial", 50.0)]
 
 CLAVE_DEMO = "sara2026"
 random.seed(20262)
@@ -178,10 +183,17 @@ def sembrar(reset: bool = False) -> None:
                 for corte in range(1, CORTE_VIGENTE + 1):
                     deriva = tendencia * (corte - 1)
                     piso, techo = nota_rango
-                    valor = random.uniform(piso, techo) + deriva
-                    db.add(Nota(matricula_id=matricula.id, corte=corte,
-                                valor=round(min(5.0, max(0.0, valor)), 1),
-                                registrada_por=docente.id))
+                    objetivo = min(5.0, max(0.0, random.uniform(piso, techo) + deriva))
+                    # Cada corte se compone de tres calificaciones; se generan
+                    # alrededor del objetivo para que el ponderado lo respete.
+                    for nombre, peso in ACTIVIDADES_DEL_CORTE:
+                        ruido = random.uniform(-0.35, 0.35)
+                        db.add(Actividad(
+                            matricula_id=matricula.id, corte=corte, nombre=nombre,
+                            peso=peso, valor=round(min(5.0, max(0.0, objetivo + ruido)), 1),
+                            registrada_por=docente.id))
+                    db.flush()
+                    consolidar(db, matricula, corte, docente.id)
                 faltas = int(sesiones * faltas_pct)
                 for f in range(faltas):
                     db.add(Inasistencia(matricula_id=matricula.id,
