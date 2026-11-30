@@ -3,7 +3,7 @@
 Implementación de la Entrega 1 del proyecto de **Diseño de Software I** — Universidad del Norte.
 Prof. Daniel Romero Martínez.
 
-**Equipo:** Juan David de la Rosa · Samuel de la Valle · Camilo Acevedo
+**Equipo:** Juan David de la Rosa · Samuel de la Valle · Frank Montaño
 
 SARA detecta de forma temprana a los estudiantes en riesgo de deserción, abre un caso de
 acompañamiento, lo asigna a un consejero, registra las intervenciones y mide la efectividad
